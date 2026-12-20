@@ -1,0 +1,1247 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111827">
+  <meta name="description" content="Lekki, dotykowy symulator wyglądu dawnych systemów mobilnych.">
+  <title>Kieszonkowe systemy</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      --ink: #fff;
+      --muted: rgb(255 255 255 / 72%);
+      --panel: rgb(10 20 34 / 48%);
+      --tile-radius: 22px;
+      --wallpaper: linear-gradient(145deg, #1d4e89, #48a9a6 54%, #f3b562);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 280px;
+      min-height: 100svh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+      background: #10131b;
+      color: var(--ink);
+    }
+
+    button { font: inherit; }
+
+    .device {
+      position: relative;
+      isolation: isolate;
+      width: min(100%, 430px);
+      min-height: min(850px, calc(100svh - 24px));
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      border: 1px solid rgb(255 255 255 / 18%);
+      border-radius: 34px;
+      background: var(--wallpaper);
+      box-shadow: 0 24px 80px rgb(0 0 0 / 42%);
+      transition: background .25s ease, border-radius .25s ease;
+    }
+
+    .device::before {
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      content: "";
+      background:
+        radial-gradient(ellipse at 80% 18%, rgb(255 255 255 / 22%), transparent 37%),
+        linear-gradient(180deg, rgb(9 17 31 / 14%), transparent 45%, rgb(5 13 27 / 30%));
+    }
+
+    .status {
+      height: 38px;
+      flex: 0 0 38px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 22px;
+      font-size: 13px;
+      font-weight: 650;
+      letter-spacing: .02em;
+    }
+
+    .status-right { display: flex; align-items: center; gap: 7px; }
+    .signal { font-size: 12px; }
+    .battery {
+      width: 21px;
+      height: 11px;
+      position: relative;
+      border: 1.5px solid currentColor;
+      border-radius: 3px;
+    }
+    .battery::before {
+      position: absolute;
+      content: "";
+      inset: 2px 4px 2px 2px;
+      border-radius: 1px;
+      background: currentColor;
+    }
+    .battery::after {
+      position: absolute;
+      content: "";
+      width: 2px;
+      height: 5px;
+      top: 2px;
+      right: -4px;
+      border-radius: 0 2px 2px 0;
+      background: currentColor;
+    }
+
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 5px 18px 0;
+    }
+
+    .brand { display: flex; flex-direction: column; gap: 1px; }
+    .brand small { color: var(--muted); font-size: 11px; }
+    .brand strong { font-size: 16px; }
+    .back-button, .hardware-button {
+      min-height: 40px;
+      padding: 0 11px;
+      border: 1px solid rgb(255 255 255 / 28%);
+      border-radius: 13px;
+      background: rgb(15 25 42 / 38%);
+      color: white;
+      cursor: pointer;
+    }
+    .back-button[hidden] { display: none; }
+    .switch {
+      min-height: 40px;
+      padding: 0 13px;
+      border: 1px solid rgb(255 255 255 / 28%);
+      border-radius: 14px;
+      background: rgb(15 25 42 / 28%);
+      color: white;
+      cursor: pointer;
+    }
+
+    .content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 30px 22px 18px;
+    }
+    .content[hidden] { display: none; }
+    .app-view {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      padding: 20px 20px 24px;
+      background: rgb(10 20 34 / 16%);
+    }
+    .app-view[hidden] { display: none; }
+    .app-view h1 { margin: 0 0 6px; font-size: 28px; letter-spacing: -.03em; }
+    .app-view h2 { margin: 20px 0 10px; font-size: 16px; }
+    .app-view p { color: var(--muted); line-height: 1.5; }
+    .view-back {
+      width: 100%;
+      min-height: 42px;
+      margin: 0 0 18px;
+      border: 1px solid rgb(255 255 255 / 24%);
+      border-radius: 13px;
+      background: rgb(255 255 255 / 13%);
+      color: white;
+      text-align: left;
+      padding: 0 13px;
+      cursor: pointer;
+    }
+    .settings-list { display: grid; gap: 9px; }
+    .setting-row {
+      min-height: 58px;
+      padding: 11px 13px;
+      border: 1px solid rgb(255 255 255 / 17%);
+      border-radius: 15px;
+      background: rgb(10 20 34 / 36%);
+    }
+    .setting-row strong, .setting-row small { display: block; }
+    .setting-row small { margin-top: 3px; color: var(--muted); }
+    .setting-row button, .primary-action {
+      min-height: 42px;
+      margin-top: 9px;
+      padding: 0 13px;
+      border: 1px solid rgb(255 255 255 / 22%);
+      border-radius: 12px;
+      background: #1677c8;
+      color: white;
+      cursor: pointer;
+    }
+    .weather-card {
+      margin: 18px 0;
+      padding: 24px;
+      border: 1px solid rgb(255 255 255 / 26%);
+      border-radius: 25px;
+      background: linear-gradient(145deg, rgb(255 255 255 / 20%), rgb(20 30 55 / 35%));
+      text-align: center;
+    }
+    .weather-temp { margin: 4px 0; font-size: 64px; font-weight: 250; }
+    .photo-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .photo-grid img { display: block; width: 100%; aspect-ratio: 1; border-radius: 15px; object-fit: cover; background: #475569; }
+    .notice-card {
+      margin: 15px 0;
+      padding: 12px;
+      border: 1px solid rgb(255 255 255 / 16%);
+      border-radius: 14px;
+      background: rgb(10 20 34 / 35%);
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .app-view input[type="text"], .app-view input[type="password"] {
+      width: 100%;
+      min-height: 46px;
+      padding: 0 12px;
+      border: 1px solid rgb(255 255 255 / 25%);
+      border-radius: 12px;
+      background: rgb(10 20 34 / 58%);
+      color: white;
+      font: inherit;
+    }
+    .inline-form { display: flex; gap: 8px; align-items: center; }
+    .inline-form button { margin-top: 0; }
+    .hardware-controls {
+      position: absolute;
+      z-index: 4;
+      top: 150px;
+      right: -1px;
+      display: grid;
+      gap: 7px;
+      justify-items: end;
+    }
+    .hardware-button {
+      width: 31px;
+      min-height: 49px;
+      padding: 0;
+      border-radius: 10px 0 0 10px;
+      background: #263345;
+      font-size: 12px;
+      writing-mode: vertical-rl;
+    }
+    .hardware-button.power { min-height: 42px; }
+    .lock-screen, .off-screen {
+      position: absolute;
+      z-index: 5;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 30px;
+      background: var(--wallpaper);
+      text-align: center;
+      backdrop-filter: blur(20px);
+    }
+    .lock-screen[hidden], .off-screen[hidden] { display: none; }
+    .lock-screen::before, .off-screen::before {
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      content: "";
+      background: linear-gradient(180deg, rgb(9 17 31 / 10%), rgb(5 13 27 / 55%));
+    }
+    .lock-time { margin: 0; font-size: 68px; font-weight: 250; letter-spacing: -.06em; }
+    .lock-date { margin: 2px 0 24px; color: var(--muted); }
+    .lock-screen form { width: min(100%, 300px); }
+    .lock-screen input {
+      width: 100%;
+      min-height: 48px;
+      padding: 0 12px;
+      border: 1px solid rgb(255 255 255 / 35%);
+      border-radius: 13px;
+      background: rgb(10 20 34 / 42%);
+      color: white;
+      font: inherit;
+      text-align: center;
+      letter-spacing: .3em;
+    }
+    .lock-screen button, .off-screen button {
+      min-height: 46px;
+      margin-top: 12px;
+      padding: 0 18px;
+      border: 1px solid rgb(255 255 255 / 30%);
+      border-radius: 14px;
+      background: rgb(255 255 255 / 16%);
+      color: white;
+      cursor: pointer;
+    }
+    .pattern-grid {
+      width: 210px;
+      margin: 12px auto;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+    .pattern-dot {
+      width: 58px;
+      height: 58px;
+      justify-self: center;
+      border: 2px solid rgb(255 255 255 / 70%);
+      border-radius: 50%;
+      background: rgb(255 255 255 / 12%);
+      color: white;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .pattern-dot[aria-pressed="true"] { border-color: #7dd3fc; background: #0284c7; box-shadow: 0 0 0 5px rgb(125 211 252 / 20%); }
+    .unlock-action { width: 100%; grid-column: 1 / -1; }
+    .feedback { min-height: 22px; color: #fecaca !important; font-size: 13px; }
+    .volume-indicator {
+      position: absolute;
+      z-index: 6;
+      top: 72px;
+      right: 12px;
+      padding: 10px 12px;
+      border: 1px solid rgb(255 255 255 / 20%);
+      border-radius: 14px;
+      background: rgb(10 20 34 / 85%);
+      font-size: 13px;
+    }
+    .volume-indicator[hidden] { display: none; }
+
+    .date {
+      margin: 0 0 5px;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 550;
+    }
+
+    .big-clock {
+      margin: 0 0 26px;
+      font-size: clamp(42px, 13vw, 66px);
+      font-weight: 250;
+      line-height: 1;
+      letter-spacing: -.055em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .section-label {
+      margin: 0 0 12px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 650;
+      letter-spacing: .09em;
+      text-transform: uppercase;
+    }
+
+    .apps {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 21px 10px;
+    }
+
+    .app {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: white;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .app-icon {
+      width: min(62px, 16vw);
+      aspect-ratio: 1;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgb(255 255 255 / 28%);
+      border-radius: var(--tile-radius);
+      background: var(--icon-bg, #64748b);
+      box-shadow: 0 5px 12px rgb(0 0 0 / 20%), inset 0 1px 0 rgb(255 255 255 / 25%);
+      font-size: 29px;
+      line-height: 1;
+      transition: transform .12s ease;
+    }
+
+    .app:active .app-icon { transform: scale(.92); }
+    .app-name {
+      width: 100%;
+      overflow: hidden;
+      font-size: 11px;
+      line-height: 1.2;
+      text-align: center;
+      text-overflow: ellipsis;
+      text-shadow: 0 1px 4px rgb(0 0 0 / 55%);
+      white-space: nowrap;
+    }
+
+    .dock {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-top: auto;
+      padding: 13px 10px;
+      border: 1px solid rgb(255 255 255 / 18%);
+      border-radius: 25px;
+      background: rgb(255 255 255 / 15%);
+      backdrop-filter: blur(16px);
+    }
+
+    .dock .app-icon { width: min(56px, 14vw); }
+    .home-indicator {
+      width: 112px;
+      height: 4px;
+      flex: 0 0 auto;
+      align-self: center;
+      margin: 0 0 9px;
+      border-radius: 5px;
+      background: rgb(255 255 255 / 82%);
+    }
+
+    .notice {
+      margin: 14px 0 0;
+      color: rgb(255 255 255 / 78%);
+      font-size: 11px;
+      text-align: center;
+    }
+
+    .overlay {
+      position: absolute;
+      z-index: 3;
+      inset: 0;
+      display: grid;
+      align-items: end;
+      padding: 14px;
+      background: rgb(0 0 0 / 46%);
+      backdrop-filter: blur(5px);
+    }
+
+    .overlay[hidden] { display: none; }
+    .sheet {
+      max-height: 84%;
+      overflow: auto;
+      padding: 21px;
+      border: 1px solid rgb(255 255 255 / 16%);
+      border-radius: 24px;
+      background: #172033;
+      box-shadow: 0 16px 50px rgb(0 0 0 / 34%);
+    }
+
+    .sheet h2 { margin: 0 0 8px; font-size: 20px; }
+    .sheet p { margin: 0 0 15px; color: #cbd5e1; font-size: 14px; line-height: 1.5; }
+    .choices { display: grid; gap: 8px; }
+    .choice, .close {
+      width: 100%;
+      min-height: 48px;
+      padding: 10px 13px;
+      border: 1px solid rgb(255 255 255 / 12%);
+      border-radius: 13px;
+      background: #222e43;
+      color: white;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .choice[aria-pressed="true"] { border-color: #7dd3fc; background: #164e63; }
+    .choice span { display: block; color: #cbd5e1; font-size: 12px; }
+    .close { margin-top: 12px; background: transparent; text-align: center; }
+    .sheet .app-detail { margin-top: 4px; }
+    .web-search[hidden] { display: none; }
+    .web-search label { display: block; margin: 0 0 8px; color: #cbd5e1; font-size: 13px; }
+    .address-row { display: flex; gap: 8px; }
+    .address-row input {
+      width: 100%;
+      min-width: 0;
+      min-height: 48px;
+      padding: 0 12px;
+      border: 1px solid rgb(255 255 255 / 24%);
+      border-radius: 12px;
+      background: #0f172a;
+      color: white;
+      font: inherit;
+    }
+    .address-row button {
+      min-height: 48px;
+      padding: 0 14px;
+      border: 0;
+      border-radius: 12px;
+      background: #0ea5e9;
+      color: #082f49;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .browser-hint { margin: 9px 0 0 !important; font-size: 12px !important; }
+
+    [data-os="ios6"] { --wallpaper: linear-gradient(145deg, #517ca8, #b3c9cf 55%, #3b728e); --tile-radius: 14px; }
+    [data-os="ios10"] { --wallpaper: linear-gradient(145deg, #482880, #d6558f 58%, #f4a259); --tile-radius: 18px; }
+    [data-os="ios12"] { --wallpaper: linear-gradient(145deg, #153d66, #567db2 52%, #ad7bad); --tile-radius: 19px; }
+    [data-os="android44"] { --wallpaper: linear-gradient(145deg, #2c5364, #44a08d 55%, #80bca3); --tile-radius: 50%; }
+    [data-os="android8"] { --wallpaper: linear-gradient(145deg, #233b72, #4078a8 52%, #7db6bd); --tile-radius: 18px; }
+    [data-os="android12"] { --wallpaper: linear-gradient(145deg, #383078, #8b78bb 52%, #db8d9d); --tile-radius: 20px; }
+    [data-os="ios6"] .dock { border-radius: 12px; background: linear-gradient(180deg, #d8e5e9bb, #7899a4bb); }
+    [data-os="android44"] .dock { border-radius: 40px; }
+    [data-os="ios6"] .status { background: rgb(20 30 42 / 20%); font-family: Georgia, serif; }
+    [data-os="ios6"] .app-icon { border: 2px solid rgb(255 255 255 / 54%); }
+    [data-os="ios10"] .status, [data-os="ios12"] .status { letter-spacing: .03em; }
+    [data-os="android44"] .status { background: rgb(20 30 42 / 24%); }
+    [data-os="android44"] .brand strong { font-weight: 400; }
+    [data-os="android8"] .dock { border-radius: 30px; background: rgb(255 255 255 / 19%); }
+    [data-os="android12"] .dock { background: rgb(235 230 255 / 23%); }
+
+    @media (max-height: 680px) {
+      .device { min-height: calc(100svh - 16px); }
+      .content { padding-top: 16px; }
+      .big-clock { margin-bottom: 16px; }
+      .apps { gap: 12px 8px; }
+      .app-icon { width: min(54px, 14vw); font-size: 25px; }
+      .dock { padding: 9px; }
+      .notice { margin-top: 8px; }
+    }
+
+    @media (min-width: 700px) {
+      body { padding: 24px; }
+      .device { min-height: min(850px, calc(100svh - 48px)); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="device" id="device" data-os="ios12" aria-label="Symulator ekranu telefonu">
+    <div class="status" aria-label="Pasek stanu">
+      <span id="status-time">09:41</span>
+      <div class="status-right" aria-hidden="true">
+        <span class="signal">▂▄▆</span><span>Wi-Fi</span><span class="battery"></span>
+      </div>
+    </div>
+
+    <header class="toolbar">
+      <button class="back-button" id="back-home" type="button" hidden>‹ Wróć</button>
+      <div class="brand">
+        <small>WIZUALNY SYMULATOR</small>
+        <strong id="os-name">iOS 12 — wygląd</strong>
+      </div>
+      <button class="switch" id="open-systems" type="button">Zmień system</button>
+    </header>
+
+    <section class="content" aria-label="Ekran główny">
+      <p class="date" id="date-label"></p>
+      <p class="big-clock" id="large-time">09:41</p>
+      <p class="section-label">Aplikacje</p>
+      <div class="apps" id="app-grid"></div>
+      <div class="dock" id="dock" aria-label="Skróty"></div>
+      <p class="notice">To symulator wyglądu — aplikacje i przyciski działają tylko w tej makiecie.</p>
+    </section>
+    <section class="app-view" id="app-view" aria-live="polite" hidden></section>
+
+    <div class="home-indicator" aria-hidden="true"></div>
+    <div class="hardware-controls" aria-label="Symulowane przyciski telefonu">
+      <button class="hardware-button" id="volume-up" type="button" aria-label="Zwiększ głośność">VOL +</button>
+      <button class="hardware-button" id="volume-down" type="button" aria-label="Zmniejsz głośność">VOL −</button>
+      <button class="hardware-button power" id="power-button" type="button" aria-label="Przycisk zasilania">⏻</button>
+    </div>
+    <div class="volume-indicator" id="volume-indicator" hidden></div>
+
+    <div class="lock-screen" id="lock-screen" hidden>
+      <p class="lock-time" id="lock-time">09:41</p>
+      <p class="lock-date" id="lock-date"></p>
+      <h2>Telefon symulowany jest zablokowany</h2>
+      <p id="lock-instructions">Odblokuj, aby wrócić do ekranu.</p>
+      <form id="unlock-form" hidden>
+        <input id="unlock-pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8" placeholder="PIN">
+        <button type="submit">Odblokuj</button>
+      </form>
+      <div id="unlock-pattern" class="pattern-grid" hidden></div>
+      <p class="feedback" id="unlock-feedback" aria-live="polite"></p>
+    </div>
+
+    <div class="off-screen" id="off-screen" hidden>
+      <h1>Wyłączony</h1>
+      <p>To tylko ekran symulatora. Telefon Motorola nadal jest włączony.</p>
+      <button id="turn-on" type="button">Włącz symulator</button>
+    </div>
+
+    <div class="overlay" id="overlay" hidden>
+      <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+        <h2 id="sheet-title"></h2>
+        <p id="sheet-description"></p>
+        <div class="choices" id="choices"></div>
+        <div id="sheet-extra"></div>
+        <form class="web-search" id="web-search" hidden>
+          <label for="web-address">Adres strony lub wyszukiwane hasło</label>
+          <div class="address-row">
+            <input id="web-address" type="text" inputmode="url" autocomplete="url" placeholder="np. youtube.com albo pogoda" required>
+            <button type="submit">Otwórz</button>
+          </div>
+          <p class="browser-hint">Strona otworzy się w Chrome i będzie korzystać z internetu telefonu.</p>
+        </form>
+        <button class="close" id="close-sheet" type="button">Zamknij</button>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const systems = [
+        { id: "ios6", name: "iOS 6", detail: "Klasyczny, prosty wygląd" },
+        { id: "ios10", name: "iOS 10", detail: "Kolorowy, starszy styl" },
+        { id: "ios12", name: "iOS 12", detail: "Późniejszy wygląd iOS" },
+        { id: "android44", name: "Android 4.4 KitKat", detail: "Wczesny wygląd Androida" },
+        { id: "android8", name: "Android 8 Oreo", detail: "Klasyczny ekran Androida" },
+        { id: "android12", name: "Android 12", detail: "Nowsze, zaokrąglone kafelki" }
+      ];
+
+      const apps = [
+        { name: "YouTube", icon: "▶", color: "#e62117", action: "youtube" },
+        { name: "Internet", icon: "🌐", color: "#2675d8", action: "internet" },
+        { name: "Zdjęcia", icon: "🌄", color: "#c75d88", action: "photos" },
+        { name: "Muzyka", icon: "♫", color: "#a044bd", action: "demo" },
+        { name: "Kalendarz", icon: "📅", color: "#e66b54", action: "demo" },
+        { name: "Notatki", icon: "📝", color: "#d5a82f", action: "demo" },
+        { name: "Pogoda", icon: "☀", color: "#389aca", action: "weather" },
+        { name: "Ustawienia", icon: "⚙", color: "#677487", action: "settings" }
+      ];
+
+      const device = document.querySelector("#device");
+      const overlay = document.querySelector("#overlay");
+      const title = document.querySelector("#sheet-title");
+      const description = document.querySelector("#sheet-description");
+      const choices = document.querySelector("#choices");
+      const webSearch = document.querySelector("#web-search");
+      const webAddress = document.querySelector("#web-address");
+      const sheetExtra = document.querySelector("#sheet-extra");
+      const grid = document.querySelector("#app-grid");
+      const dock = document.querySelector("#dock");
+      let activeSystem = "ios12";
+      let volume = 5;
+      let volumeTimer;
+      let pendingPattern = [];
+
+      function readSavedSystem() {
+        try {
+          const value = localStorage.getItem("pocket-system");
+          return systems.some((system) => system.id === value) ? value : "ios12";
+        } catch {
+          return "ios12";
+        }
+      }
+
+      function saveSystem(id) {
+        try {
+          localStorage.setItem("pocket-system", id);
+        } catch {
+          // Motyw nadal działa w tej karcie, nawet jeśli pamięć przeglądarki jest wyłączona.
+        }
+      }
+
+      function renderApp(app) {
+        const button = document.createElement("button");
+        button.className = "app";
+        button.type = "button";
+        button.setAttribute("aria-label", app.name);
+
+        const icon = document.createElement("span");
+        icon.className = "app-icon";
+        icon.style.setProperty("--icon-bg", app.color);
+        icon.setAttribute("aria-hidden", "true");
+        icon.textContent = app.icon;
+
+        const label = document.createElement("span");
+        label.className = "app-name";
+        label.textContent = app.name;
+
+        button.append(icon, label);
+        button.addEventListener("click", () => handleApp(app));
+        return button;
+      }
+
+      function renderApps() {
+        grid.replaceChildren(...apps.slice(0, 8).map(renderApp));
+        dock.replaceChildren(...[apps[1], apps[0], apps[2], apps[7]].map(renderApp));
+      }
+
+      function selectSystem(id) {
+        const system = systems.find((item) => item.id === id);
+        if (!system) return;
+        activeSystem = system.id;
+        device.dataset.os = system.id;
+        document.querySelector("#os-name").textContent = `${system.name} — wygląd`;
+        saveSystem(system.id);
+        closeSheet();
+      }
+
+      function openSheet(heading, text, controls = []) {
+        title.textContent = heading;
+        description.textContent = text;
+        choices.replaceChildren(...controls);
+        sheetExtra.replaceChildren();
+        sheetExtra.hidden = false;
+        choices.hidden = false;
+        webSearch.hidden = true;
+        overlay.hidden = false;
+        document.querySelector("#close-sheet").focus();
+      }
+
+      function closeSheet() {
+        overlay.hidden = true;
+        document.querySelector("#open-systems").focus();
+      }
+
+      function showSystemPicker() {
+        const buttons = systems.map((system) => {
+          const button = document.createElement("button");
+          button.className = "choice";
+          button.type = "button";
+          button.setAttribute("aria-pressed", String(system.id === activeSystem));
+
+          const name = document.createElement("strong");
+          name.textContent = system.name;
+          const detail = document.createElement("span");
+          detail.textContent = system.detail;
+          button.append(name, detail);
+          button.addEventListener("click", () => selectSystem(system.id));
+          return button;
+        });
+        openSheet("Wybierz wygląd", "Przełączysz tylko makietę ekranu. Telefon nadal działa na swoim Androidzie.", buttons);
+      }
+
+      function showInternet() {
+        openSheet("Internet", "Wpisz adres strony albo hasło do wyszukania.");
+        choices.hidden = true;
+        webSearch.hidden = false;
+        webAddress.focus();
+      }
+
+      function getWebAddress(value) {
+        const input = value.trim();
+        if (/^https?:\/\//i.test(input)) return new URL(input);
+        if (/^[\w.-]+(?::\d+)?(?:[/?#]\S*)?$/i.test(input) && (input.includes(".") || /^localhost(?::|\/|$)/i.test(input))) {
+          return new URL(`https://${input}`);
+        }
+        return new URL(`https://www.google.com/search?q=${encodeURIComponent(input)}`);
+      }
+
+      function savedCredential() {
+        try {
+          const value = JSON.parse(localStorage.getItem("pocket-lock") || "null");
+          return value && ["pin", "pattern"].includes(value.type) && value.salt && value.hash ? value : null;
+        } catch {
+          return null;
+        }
+      }
+
+      function bytesToBase64(bytes) {
+        return btoa(String.fromCharCode(...bytes));
+      }
+
+      function base64ToBytes(value) {
+        return Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
+      }
+
+      async function hashCredential(value, salt) {
+        if (!crypto.subtle) throw new Error("Zabezpieczenie wymaga bezpiecznego połączenia HTTPS.");
+        const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(value), "PBKDF2", false, ["deriveBits"]);
+        const bits = await crypto.subtle.deriveBits(
+          { name: "PBKDF2", salt, iterations: 180000, hash: "SHA-256" },
+          key,
+          256
+        );
+        return new Uint8Array(bits);
+      }
+
+      async function saveCredential(type, value) {
+        const salt = crypto.getRandomValues(new Uint8Array(16));
+        const hash = await hashCredential(value, salt);
+        localStorage.setItem("pocket-lock", JSON.stringify({
+          type,
+          salt: bytesToBase64(salt),
+          hash: bytesToBase64(hash)
+        }));
+      }
+
+      async function checkCredential(value) {
+        const saved = savedCredential();
+        if (!saved) return false;
+        const actual = await hashCredential(value, base64ToBytes(saved.salt));
+        const expected = base64ToBytes(saved.hash);
+        return actual.length === expected.length && actual.every((byte, index) => byte === expected[index]);
+      }
+
+      function makePatternGrid(container, onChange) {
+        container.replaceChildren();
+        for (let index = 0; index < 9; index += 1) {
+          const dot = document.createElement("button");
+          dot.type = "button";
+          dot.className = "pattern-dot";
+          dot.dataset.dot = String(index);
+          dot.setAttribute("aria-label", `Punkt ${index + 1}`);
+          dot.setAttribute("aria-pressed", "false");
+          dot.addEventListener("click", () => {
+            const selected = dot.getAttribute("aria-pressed") !== "true";
+            dot.setAttribute("aria-pressed", String(selected));
+            onChange(index, selected);
+          });
+          container.append(dot);
+        }
+      }
+
+      function setFeedback(target, text) {
+        target.textContent = text;
+      }
+
+      function showLockScreen() {
+        closeSheet();
+        document.querySelector("#app-view").hidden = true;
+        document.querySelector(".content").hidden = true;
+        document.querySelector("#back-home").hidden = true;
+        document.querySelector("#open-systems").hidden = true;
+        const screen = document.querySelector("#lock-screen");
+        const pinForm = document.querySelector("#unlock-form");
+        const pattern = document.querySelector("#unlock-pattern");
+        const credential = savedCredential();
+        screen.hidden = false;
+        pinForm.hidden = credential?.type !== "pin";
+        pattern.hidden = credential?.type !== "pattern";
+        pattern.parentElement.querySelector(".unlock-action")?.remove();
+        document.querySelector("#lock-instructions").textContent =
+          credential?.type === "pattern" ? "Narysuj swój zapisany wzór, dotykając punktów." :
+          credential?.type === "pin" ? "Wpisz ustawiony PIN." :
+          "Blokada jest tylko wizualna — w ustawieniach można dodać PIN lub wzór.";
+        document.querySelector("#unlock-feedback").textContent = "";
+        pendingPattern = [];
+        if (!credential) {
+          const button = document.createElement("button");
+          button.className = "unlock-action";
+          button.type = "button";
+          button.textContent = "Odblokuj";
+          button.addEventListener("click", () => {
+            screen.hidden = true;
+            document.querySelector(".content").hidden = false;
+            document.querySelector("#open-systems").hidden = false;
+          });
+          pattern.after(button);
+        }
+        if (credential?.type === "pattern") {
+          makePatternGrid(pattern, (index, selected) => {
+            if (selected) pendingPattern.push(index);
+            else pendingPattern = pendingPattern.filter((item) => item !== index);
+          });
+          const submit = document.createElement("button");
+          submit.type = "button";
+          submit.className = "unlock-action";
+          submit.textContent = "Odblokuj";
+          submit.addEventListener("click", () => unlockWithPattern());
+          pattern.after(submit);
+        }
+        if (credential?.type === "pin") document.querySelector("#unlock-pin").focus();
+      }
+
+      async function unlockWithPattern() {
+        const feedback = document.querySelector("#unlock-feedback");
+        if (pendingPattern.length < 4) {
+          setFeedback(feedback, "Wzór musi łączyć co najmniej 4 punkty.");
+          return;
+        }
+        try {
+          if (await checkCredential(pendingPattern.join("-"))) {
+            document.querySelector("#lock-screen").hidden = true;
+            document.querySelector(".content").hidden = false;
+            document.querySelector("#open-systems").hidden = false;
+          } else {
+            pendingPattern = [];
+            makePatternGrid(document.querySelector("#unlock-pattern"), (index, selected) => {
+              if (selected) pendingPattern.push(index);
+              else pendingPattern = pendingPattern.filter((item) => item !== index);
+            });
+            setFeedback(feedback, "Nieprawidłowy wzór. Spróbuj ponownie.");
+          }
+        } catch (error) {
+          setFeedback(feedback, error.message);
+        }
+      }
+
+      function openScreen(name, markup) {
+        closeSheet();
+        document.querySelector(".content").hidden = true;
+        const view = document.querySelector("#app-view");
+        view.innerHTML = `<button class="view-back" type="button" data-action="home">‹ Ekran główny</button>${markup}`;
+        view.hidden = false;
+        document.querySelector("#back-home").hidden = false;
+        document.querySelector("#open-systems").hidden = true;
+        document.querySelector("#os-name").textContent = name;
+        view.scrollTop = 0;
+      }
+
+      function goHome() {
+        document.querySelector("#app-view").hidden = true;
+        document.querySelector(".content").hidden = false;
+        document.querySelector("#back-home").hidden = true;
+        document.querySelector("#open-systems").hidden = false;
+        const system = systems.find((item) => item.id === activeSystem);
+        document.querySelector("#os-name").textContent = `${system.name} — wygląd`;
+      }
+
+      function showPhotos() {
+        openScreen("Zdjęcia", `
+          <h1>Zdjęcia</h1>
+          <p>Przykładowa galeria — te ilustracje są częścią aplikacji.</p>
+          <div class="photo-grid">
+            <img src="./photos/mountains.svg" alt="Góry nad jeziorem o zachodzie słońca">
+            <img src="./photos/coast.svg" alt="Plaża i błękitne morze">
+            <img src="./photos/forest.svg" alt="Zielony las i słońce">
+            <img src="./photos/desert.svg" alt="Pustynne wydmy">
+          </div>
+        `);
+      }
+
+      async function showWeather() {
+        openScreen("Pogoda", `
+          <h1>Pogoda</h1>
+          <p>Aktualna pogoda z serwisu Open-Meteo.</p>
+          <div class="weather-card">
+            <div id="weather-city">Wybierz lokalizację, aby pobrać pogodę</div>
+            <div class="weather-temp" id="weather-temp">--°</div>
+            <div id="weather-description">Dane pobierane z internetu</div>
+          </div>
+          <button class="primary-action" type="button" data-action="weather-location">Użyj mojej lokalizacji</button>
+          <h2>Albo wpisz miasto</h2>
+          <form class="inline-form" data-action="weather-city">
+            <input type="text" name="city" placeholder="np. Warszawa" aria-label="Miasto" required>
+            <button class="primary-action" type="submit">Szukaj</button>
+          </form>
+          <p class="feedback" id="weather-feedback" aria-live="polite"></p>
+        `);
+      }
+
+      function showSettings() {
+        const credential = savedCredential();
+        const lockLabel = credential ? (credential.type === "pin" ? "Blokada PIN-em jest ustawiona" : "Blokada wzorem jest ustawiona") : "Brak kodu blokady";
+        openScreen("Ustawienia", `
+          <h1>Ustawienia</h1>
+          <p>Ustawienia dotyczą wyłącznie tego symulatora.</p>
+          <div class="settings-list">
+            <div class="setting-row"><strong>Wygląd systemu</strong><small>Zmień makietę iOS lub Androida.</small><button type="button" data-action="systems">Wybierz system</button></div>
+            <div class="setting-row"><strong>Blokada ekranu</strong><small>${lockLabel}</small><button type="button" data-action="set-pin">Ustaw PIN</button> <button type="button" data-action="set-pattern">Ustaw wzór</button>${credential ? ' <button type="button" data-action="remove-lock">Usuń blokadę</button>' : ""}</div>
+            <div class="setting-row"><strong>Głośność</strong><small>Poziom: ${volume} z 10 (symulowany).</small><button type="button" data-action="volume-down">−</button> <button type="button" data-action="volume-up">+</button></div>
+            <div class="setting-row"><strong>Zasilanie</strong><small>Wyłączy się tylko makieta, nie telefon.</small><button type="button" data-action="power-menu">Opcje zasilania</button></div>
+            <div class="notice-card">PIN i wzór zabezpieczają tylko ekrany tej aplikacji. Nie blokują telefonu ani nie chronią danych w innych aplikacjach.</div>
+          </div>
+        `);
+      }
+
+      function makeButton(text, handler) {
+        const button = document.createElement("button");
+        button.className = "choice";
+        button.type = "button";
+        button.textContent = text;
+        button.addEventListener("click", handler);
+        return button;
+      }
+
+      function showLockSetup(type) {
+        pendingPattern = [];
+        if (type === "pin") {
+          const input = document.createElement("input");
+          input.type = "password";
+          input.inputMode = "numeric";
+          input.maxLength = 8;
+          input.placeholder = "Wpisz PIN (4–8 cyfr)";
+          input.setAttribute("aria-label", "Nowy PIN");
+          const confirmInput = document.createElement("input");
+          confirmInput.type = "password";
+          confirmInput.inputMode = "numeric";
+          confirmInput.maxLength = 8;
+          confirmInput.placeholder = "Powtórz PIN";
+          confirmInput.setAttribute("aria-label", "Powtórz PIN");
+          [input, confirmInput].forEach((field) => {
+            field.style.cssText = "width:100%;min-height:46px;margin:5px 0;padding:0 12px;border:1px solid #64748b;border-radius:12px;background:#0f172a;color:white;font:inherit";
+          });
+          openSheet("Ustaw blokadę PIN", "Wybierz PIN, który będzie wymagany po zablokowaniu symulatora.");
+          sheetExtra.append(input, confirmInput);
+          const save = makeButton("Zapisz PIN", async () => {
+            if (!/^\d{4,8}$/.test(input.value)) {
+              description.textContent = "PIN musi składać się z 4–8 cyfr.";
+              return;
+            }
+            if (input.value !== confirmInput.value) {
+              description.textContent = "Wpisane PIN-y nie są takie same.";
+              return;
+            }
+            try {
+              await saveCredential("pin", input.value);
+              showSettings();
+            } catch (error) {
+              description.textContent = error.message || "Nie udało się zapisać blokady.";
+            }
+          });
+          sheetExtra.append(save);
+          input.focus();
+          return;
+        }
+
+        openSheet("Ustaw wzór", "Połącz co najmniej 4 punkty. Następnie powtórz wzór, aby go potwierdzić.");
+        const grid = document.createElement("div");
+        grid.className = "pattern-grid";
+        sheetExtra.append(grid);
+        let expectedPattern = null;
+        makePatternGrid(grid, (index, selected) => {
+          if (selected) pendingPattern.push(index);
+          else pendingPattern = pendingPattern.filter((item) => item !== index);
+        });
+        const save = makeButton("Dalej", async () => {
+          if (expectedPattern === null) {
+            if (pendingPattern.length < 4) {
+              description.textContent = "Wzór musi łączyć co najmniej 4 różne punkty.";
+              return;
+            }
+            expectedPattern = pendingPattern.join("-");
+            pendingPattern = [];
+            makePatternGrid(grid, (index, selected) => {
+              if (selected) pendingPattern.push(index);
+              else pendingPattern = pendingPattern.filter((item) => item !== index);
+            });
+            description.textContent = "Narysuj ten sam wzór ponownie, aby go potwierdzić.";
+            save.textContent = "Zapisz wzór";
+            return;
+          }
+          if (pendingPattern.join("-") !== expectedPattern) {
+            description.textContent = "Wzór się nie zgadza. Narysuj go ponownie.";
+            pendingPattern = [];
+            makePatternGrid(grid, (index, selected) => {
+              if (selected) pendingPattern.push(index);
+              else pendingPattern = pendingPattern.filter((item) => item !== index);
+            });
+            return;
+          }
+          try {
+            await saveCredential("pattern", expectedPattern);
+            showSettings();
+          } catch (error) {
+            description.textContent = error.message || "Nie udało się zapisać wzoru.";
+          }
+        });
+        sheetExtra.append(save);
+      }
+
+      function showPowerMenu() {
+        const controls = [
+          makeButton("Zablokuj symulator", showLockScreen),
+          makeButton("Wyłącz symulator", () => {
+            closeSheet();
+            document.querySelector("#app-view").hidden = true;
+            document.querySelector(".content").hidden = true;
+            document.querySelector("#lock-screen").hidden = true;
+            document.querySelector("#off-screen").hidden = false;
+          }),
+          makeButton("Uruchom ponownie symulator", () => {
+            document.querySelector("#off-screen").hidden = true;
+            goHome();
+            closeSheet();
+          })
+        ];
+        openSheet("Zasilanie", "Te opcje sterują wyłącznie makietą w aplikacji.", controls);
+      }
+
+      function changeVolume(amount) {
+        volume = Math.max(0, Math.min(10, volume + amount));
+        const indicator = document.querySelector("#volume-indicator");
+        indicator.textContent = `Głośność symulatora: ${volume}/10`;
+        indicator.hidden = false;
+        window.clearTimeout(volumeTimer);
+        volumeTimer = window.setTimeout(() => { indicator.hidden = true; }, 1800);
+        if (!document.querySelector("#app-view").hidden) showSettings();
+      }
+
+      async function fetchWeather(latitude, longitude, place) {
+        const feedback = document.querySelector("#weather-feedback");
+        setFeedback(feedback, "Pobieram pogodę…");
+        try {
+          const url = new URL("https://api.open-meteo.com/v1/forecast");
+          url.search = new URLSearchParams({
+            latitude: String(latitude),
+            longitude: String(longitude),
+            current: "temperature_2m,weather_code",
+            timezone: "auto"
+          });
+          const response = await fetch(url);
+          if (!response.ok) throw new Error(`Serwis pogody odpowiedział błędem (${response.status}).`);
+          const data = await response.json();
+          document.querySelector("#weather-city").textContent = place;
+          document.querySelector("#weather-temp").textContent = `${Math.round(data.current.temperature_2m)}°`;
+          const descriptions = {
+            0: "Bezchmurnie", 1: "Przeważnie pogodnie", 2: "Częściowe zachmurzenie", 3: "Pochmurno",
+            45: "Mgła", 48: "Mgła osadzająca szadź", 51: "Lekka mżawka", 61: "Lekki deszcz",
+            63: "Deszcz", 65: "Silny deszcz", 71: "Lekki śnieg", 80: "Przelotny deszcz",
+            95: "Burza"
+          };
+          document.querySelector("#weather-description").textContent = descriptions[data.current.weather_code] || "Aktualne warunki";
+          setFeedback(feedback, `Aktualizacja: ${new Intl.DateTimeFormat("pl-PL", { hour: "2-digit", minute: "2-digit" }).format(new Date())}`);
+        } catch (error) {
+          setFeedback(feedback, error.message || "Nie udało się pobrać pogody. Sprawdź połączenie z internetem.");
+        }
+      }
+
+      async function lookupCity(city) {
+        const feedback = document.querySelector("#weather-feedback");
+        setFeedback(feedback, "Szukam miasta…");
+        try {
+          const url = new URL("https://geocoding-api.open-meteo.com/v1/search");
+          url.search = new URLSearchParams({ name: city, count: "1", language: "pl", format: "json" });
+          const response = await fetch(url);
+          if (!response.ok) throw new Error("Nie udało się znaleźć miasta.");
+          const data = await response.json();
+          if (!data.results?.length) throw new Error("Nie znaleziono takiego miasta.");
+          const result = data.results[0];
+          await fetchWeather(result.latitude, result.longitude, [result.name, result.country].filter(Boolean).join(", "));
+        } catch (error) {
+          setFeedback(feedback, error.message || "Sprawdź połączenie z internetem i spróbuj ponownie.");
+        }
+      }
+
+      function handleApp(app) {
+        if (app.action === "youtube") {
+          window.open("https://www.youtube.com/", "_blank", "noopener,noreferrer");
+          return;
+        }
+        if (app.action === "internet") {
+          showInternet();
+          return;
+        }
+        if (app.action === "photos") {
+          showPhotos();
+          return;
+        }
+        if (app.action === "weather") {
+          showWeather();
+          return;
+        }
+        if (app.action === "settings") {
+          showSettings();
+          return;
+        }
+        openScreen(app.name, `<h1>${app.name}</h1><p>Prosta makieta aplikacji.</p>`);
+      }
+
+      function updateClock() {
+        const now = new Date();
+        const time = new Intl.DateTimeFormat("pl-PL", { hour: "2-digit", minute: "2-digit" }).format(now);
+        document.querySelector("#status-time").textContent = time;
+        document.querySelector("#large-time").textContent = time;
+        document.querySelector("#date-label").textContent = new Intl.DateTimeFormat("pl-PL", {
+          weekday: "long", day: "numeric", month: "long"
+        }).format(now);
+        document.querySelector("#lock-time").textContent = time;
+        document.querySelector("#lock-date").textContent = document.querySelector("#date-label").textContent;
+      }
+
+      document.querySelector("#open-systems").addEventListener("click", showSystemPicker);
+      document.querySelector("#close-sheet").addEventListener("click", closeSheet);
+      document.querySelector("#back-home").addEventListener("click", goHome);
+      document.querySelector("#power-button").addEventListener("click", showPowerMenu);
+      document.querySelector("#turn-on").addEventListener("click", () => {
+        document.querySelector("#off-screen").hidden = true;
+        goHome();
+      });
+      document.querySelector("#volume-up").addEventListener("click", () => changeVolume(1));
+      document.querySelector("#volume-down").addEventListener("click", () => changeVolume(-1));
+      document.querySelector("#unlock-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const feedback = document.querySelector("#unlock-feedback");
+        try {
+          if (await checkCredential(document.querySelector("#unlock-pin").value)) {
+            document.querySelector("#lock-screen").hidden = true;
+            document.querySelector("#unlock-pin").value = "";
+            document.querySelector(".content").hidden = false;
+            document.querySelector("#open-systems").hidden = false;
+          } else {
+            setFeedback(feedback, "Nieprawidłowy PIN. Spróbuj ponownie.");
+          }
+        } catch (error) {
+          setFeedback(feedback, error.message);
+        }
+      });
+      document.querySelector("#app-view").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-action]");
+        if (!button) return;
+        const action = button.dataset.action;
+        if (action === "home") goHome();
+        if (action === "systems") showSystemPicker();
+        if (action === "set-pin") showLockSetup("pin");
+        if (action === "set-pattern") showLockSetup("pattern");
+        if (action === "power-menu") showPowerMenu();
+        if (action === "volume-up") changeVolume(1);
+        if (action === "volume-down") changeVolume(-1);
+        if (action === "weather-location") {
+          const feedback = document.querySelector("#weather-feedback");
+          if (!navigator.geolocation) {
+            setFeedback(feedback, "Ta przeglądarka nie udostępnia lokalizacji. Wpisz nazwę miasta.");
+            return;
+          }
+          setFeedback(feedback, "Pobieram lokalizację…");
+          navigator.geolocation.getCurrentPosition(
+            ({ coords }) => fetchWeather(coords.latitude, coords.longitude, "Twoja lokalizacja"),
+            (error) => setFeedback(feedback, error.message || "Brak dostępu do lokalizacji. Wpisz nazwę miasta."),
+            { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+          );
+        }
+        if (action === "remove-lock") {
+          localStorage.removeItem("pocket-lock");
+          showSettings();
+        }
+      });
+      document.querySelector("#app-view").addEventListener("submit", (event) => {
+        if (event.target.dataset.action !== "weather-city") return;
+        event.preventDefault();
+        const city = new FormData(event.target).get("city")?.toString().trim();
+        if (city) lookupCity(city);
+      });
+      webSearch.addEventListener("submit", (event) => {
+        event.preventDefault();
+        try {
+          const destination = getWebAddress(webAddress.value);
+          if (!["http:", "https:"].includes(destination.protocol) || !destination.hostname) {
+            throw new TypeError("Nieprawidłowy adres strony.");
+          }
+          window.open(destination.href, "_blank", "noopener,noreferrer");
+        } catch {
+          description.textContent = "Nie udało się rozpoznać adresu. Wpisz np. example.com albo krótkie hasło do wyszukania.";
+          webAddress.focus();
+        }
+      });
+      overlay.addEventListener("click", (event) => {
+        if (event.target === overlay) closeSheet();
+      });
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && !overlay.hidden) closeSheet();
+      });
+
+      activeSystem = readSavedSystem();
+      selectSystem(activeSystem);
+      renderApps();
+      updateClock();
+      window.setInterval(updateClock, 30_000);
+
+      if ("serviceWorker" in navigator && window.isSecureContext) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("./sw.js").catch((error) => {
+            console.error("Nie udało się uruchomić trybu offline:", error);
+          });
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
